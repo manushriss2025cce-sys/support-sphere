@@ -1,56 +1,72 @@
 
 import express from 'express'
 import cors from 'cors'
-import dotenv from 'dotenv'
 import helmet from 'helmet'
+import dotenv from 'dotenv'
+
 import { connectDB } from './config/db.js'
+
 import authRoutes from './routes/authRoutes.js'
+import ticketRoutes from './routes/ticketRoutes.js'
+import commentRoutes from './routes/commentRoutes.js'
+import adminRoutes from './routes/adminRoutes.js'
+import profileRoutes from './routes/profileRoutes.js'
+import auditRoutes from './routes/auditRoutes.js'
+import notificationRoutes from './routes/notificationRoutes.js'
+import aiRoutes from './routes/aiRoutes.js'
+
+import startSlaMonitor from './services/slaMonitor.js'
 
 dotenv.config()
 
 const app = express()
 
-// Middleware
+// Security
 app.use(helmet())
 
+// CORS
 app.use(cors({
-  origin: 'http://localhost:5173',
-  credentials: true
+  origin: 'http://localhost:5173'
 }))
 
+// Body parser
 app.use(express.json())
 
-// Authentication routes
+// API Routes
 app.use('/api/auth', authRoutes)
-app.get('/api/auth/test', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Authentication routes are working!'
-  })
-})
+app.use('/api/tickets', ticketRoutes)
+app.use('/api/comments', commentRoutes)
+app.use('/api/admin', adminRoutes)
+app.use('/api/profile', profileRoutes)
+app.use('/api/audit-logs', auditRoutes)
+app.use('/api/notifications', notificationRoutes)
+app.use('/api/ai', aiRoutes)
 
-// Home route
+// Health check
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Welcome to SupportSphere API!'
+    message: 'SupportSphere API is running!'
   })
 })
 
-// Start server
 const PORT = process.env.PORT || 5000
 
+// Start Server
 const startServer = async () => {
   try {
     console.log('Starting SupportSphere...')
 
     await connectDB()
 
+    // Start automatic SLA monitoring
+    startSlaMonitor()
+
     app.listen(PORT, () => {
       console.log(`SupportSphere server running on port ${PORT}`)
     })
   } catch (error) {
-    console.error('Server startup failed:', error.message)
+    console.error('Server startup error:', error.message)
     process.exit(1)
   }
 }

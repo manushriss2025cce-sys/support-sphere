@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose'
 
 const userSchema = new mongoose.Schema(
@@ -20,8 +21,18 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['user', 'admin'],
-      default: 'user'
+      enum: ['customer', 'staff', 'admin'],
+      default: 'customer'
+    },
+
+    // Password Reset Fields
+    resetPasswordToken: {
+      type: String,
+      default: null
+    },
+    resetPasswordExpires: {
+      type: Date,
+      default: null
     }
   },
   {

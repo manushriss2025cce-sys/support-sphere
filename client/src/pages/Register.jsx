@@ -6,10 +6,49 @@ function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    alert('Registration UI is working!')
+
+    setError('')
+    setSuccess('')
+    setLoading(true)
+
+    try {
+      const response = await fetch(
+        'http://localhost:5000/api/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Registration failed')
+      }
+
+      setSuccess(data.message || 'Registration successful! Please sign in.')
+
+      setName('')
+      setEmail('')
+      setPassword('')
+    } catch (err) {
+      setError(err.message || 'Unable to connect to the server')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -19,15 +58,38 @@ function Register() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-600 text-2xl font-bold text-white">
             S
           </div>
-          <h1 className="text-3xl font-bold text-slate-900">Create Account</h1>
+
+          <h1 className="text-3xl font-bold text-slate-900">
+            Create Account
+          </h1>
+
           <p className="mt-2 text-sm text-slate-500">
             Join SupportSphere today
           </p>
         </div>
 
+        {error && (
+          <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+            {success}
+            <p className="mt-2">
+              <Link to="/login" className="font-semibold underline">
+                Go to Sign In
+              </Link>
+            </p>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-medium">Full Name</label>
+            <label className="mb-2 block text-sm font-medium">
+              Full Name
+            </label>
             <input
               type="text"
               required
@@ -39,7 +101,9 @@ function Register() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Email Address</label>
+            <label className="mb-2 block text-sm font-medium">
+              Email Address
+            </label>
             <input
               type="email"
               required
@@ -51,7 +115,9 @@ function Register() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Password</label>
+            <label className="mb-2 block text-sm font-medium">
+              Password
+            </label>
             <input
               type="password"
               required
@@ -65,9 +131,10 @@ function Register() {
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+            disabled={loading}
+            className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Create Account
+            {loading ? 'Creating Account...' : 'Create Account'}
           </button>
         </form>
 

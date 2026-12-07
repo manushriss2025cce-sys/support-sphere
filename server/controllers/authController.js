@@ -2,8 +2,9 @@
 import User from '../models/User.js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import crypto from 'crypto'
 
-// Generate JWT token
+// GENERATE JWT TOKEN
 const generateToken = (userId) => {
   return jwt.sign(
     { id: userId },
@@ -31,7 +32,11 @@ export const registerUser = async (req, res) => {
       })
     }
 
-    const existingUser = await User.findOne({ email })
+    const normalizedEmail = email.trim().toLowerCase()
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail
+    })
 
     if (existingUser) {
       return res.status(409).json({
@@ -44,13 +49,13 @@ export const registerUser = async (req, res) => {
 
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword
     })
 
     const token = generateToken(user._id)
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Registration successful',
       token,
@@ -63,7 +68,9 @@ export const registerUser = async (req, res) => {
     })
 
   } catch (error) {
-    res.status(500).json({
+    console.error('Registration error:', error)
+
+    return res.status(500).json({
       success: false,
       message: error.message
     })
@@ -82,7 +89,9 @@ export const loginUser = async (req, res) => {
       })
     }
 
-    const user = await User.findOne({ email })
+    const user = await User.findOne({
+      email: email.trim().toLowerCase()
+    })
 
     if (!user) {
       return res.status(401).json({
@@ -105,7 +114,7 @@ export const loginUser = async (req, res) => {
 
     const token = generateToken(user._id)
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Login successful',
       token,
@@ -118,9 +127,117 @@ export const loginUser = async (req, res) => {
     })
 
   } catch (error) {
-    res.status(500).json({
+    console.error('Login error:', error)
+
+    return res.status(500).json({
       success: false,
       message: error.message
+    })
+  }
+}
+
+// FORGOT PASSWORD
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter your email address'
+      })
+    }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase()
+    })
+
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: 'If an account exists, password reset instructions will be sent.'
+      })
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex')
+
+    user.resetPasswordToken = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex')
+
+    user.resetPasswordExpires = Date.now() + 15 * 60 * 1000
+
+    await user.save()
+
+    // Development only: reset link is printed in backend terminal.
+    const resetURL = `http://localhost:5173/reset-password/${resetToken}`
+
+    console.log('Password reset link:', resetURL)
+
+    return res.status(200).json({
+      success: true,
+      message: 'Reset link generated. Check the backend terminal.',
+      resetURL
+    })
+
+  } catch (error) {
+    console.error('Forgot password error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to process password reset request'
+    })
+  }
+}
+
+// RESET PASSWORD
+export const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params
+    const { newPassword } = req.body
+
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must contain at least 8 characters'
+      })
+    }
+
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex')
+
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: Date.now() }
+    })
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reset link is invalid or expired'
+      })
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10)
+    user.resetPasswordToken = null
+    user.resetPasswordExpires = null
+
+    await user.save()
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset successfully. Please login with your new password.'
+    })
+
+  } catch (error) {
+    console.error('Reset password error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to reset password'
     })
   }
 }

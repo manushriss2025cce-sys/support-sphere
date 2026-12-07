@@ -1,6 +1,9 @@
 
 @import "tailwindcss";
 
+/* Enable class-based dark mode in Tailwind CSS v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
 * {
   box-sizing: border-box;
 }
@@ -8,4 +11,91 @@
 body {
   margin: 0;
   font-family: Arial, sans-serif;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* DARK MODE */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Main backgrounds */
+html.dark .bg-white {
+  background-color: #1e293b;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #1e293b;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #0f172a;
+}
+
+/* Text */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-400 {
+  color: #94a3b8;
+}
+
+/* Borders */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: #475569;
+}
+
+/* Tables */
+html.dark thead,
+html.dark .bg-slate-50 {
+  background-color: #334155;
+}
+
+html.dark tbody tr {
+  border-color: #475569;
+}
+
+/* Form elements */
+html.dark input:not([type="checkbox"]),
+html.dark textarea,
+html.dark select {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Cards */
+html.dark .shadow-sm {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Smooth theme transition */
+html,
+body,
+section,
+main,
+aside {
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
