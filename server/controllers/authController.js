@@ -170,14 +170,16 @@ export const forgotPassword = async (req, res) => {
 
     await user.save()
 
-    // Development only: reset link is printed in backend terminal.
-    const resetURL = `http://localhost:5173/reset-password/${resetToken}`
+    // Production frontend URL
+    const FRONTEND_URL = 'https://support-sphere-pink.vercel.app'
+
+    const resetURL = `${FRONTEND_URL}/reset-password/${resetToken}`
 
     console.log('Password reset link:', resetURL)
 
     return res.status(200).json({
       success: true,
-      message: 'Reset link generated. Check the backend terminal.',
+      message: 'Password reset link generated successfully.',
       resetURL
     })
 
