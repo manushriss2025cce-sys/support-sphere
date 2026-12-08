@@ -2,6 +2,10 @@
 import { useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function ResetPassword() {
   const { token } = useParams()
   const navigate = useNavigate()
@@ -32,7 +36,7 @@ function ResetPassword() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/auth/reset-password/${token}`,
+        `${API_BASE_URL}/api/auth/reset-password/${token}`,
         {
           method: 'POST',
           headers: {
@@ -150,4 +154,3 @@ function ResetPassword() {
 }
 
 export default ResetPassword
-

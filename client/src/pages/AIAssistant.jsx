@@ -1,9 +1,14 @@
 
 import { useState, useRef, useEffect } from 'react'
 
-const API_URL = 'http://127.0.0.1:5000/api/ai/chat'
-const TICKET_API_URL = 'http://localhost:5000/api/tickets'
-const ESCALATION_API_URL = 'http://localhost:5000/api/notifications/escalate'
+// Backend URL: Render in production, localhost during local development
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
+const API_URL = `${API_BASE_URL}/api/ai/chat`
+const TICKET_API_URL = `${API_BASE_URL}/api/tickets`
+const ESCALATION_API_URL = `${API_BASE_URL}/api/notifications/escalate`
 
 const INITIAL_MESSAGE =
   'Hello! 👋 Welcome to SupportSphere AI. How can I help you today?'

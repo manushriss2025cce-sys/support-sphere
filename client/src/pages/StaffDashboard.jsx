@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Sidebar from '../components/Sidebar.jsx'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function StaffDashboard() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -36,7 +40,7 @@ function StaffDashboard() {
       setError('')
 
       const response = await fetch(
-        'http://localhost:5000/api/tickets/all',
+        `${API_BASE_URL}/api/tickets/all`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -64,7 +68,7 @@ function StaffDashboard() {
       setAssignedLoading(true)
 
       const response = await fetch(
-        'http://localhost:5000/api/tickets/my-assigned',
+        `${API_BASE_URL}/api/tickets/my-assigned`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -90,7 +94,7 @@ function StaffDashboard() {
   const fetchStaffMembers = async () => {
     try {
       const response = await fetch(
-        'http://localhost:5000/api/tickets/staff-members',
+        `${API_BASE_URL}/api/tickets/staff-members`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -146,7 +150,7 @@ function StaffDashboard() {
       setUpdatingTicket(ticketId)
 
       const response = await fetch(
-        `http://localhost:5000/api/tickets/${ticketId}/status`,
+        `${API_BASE_URL}/api/tickets/${ticketId}/status`,
         {
           method: 'PATCH',
           headers: {
@@ -201,7 +205,7 @@ function StaffDashboard() {
       setAssigningTicket(ticketId)
 
       const response = await fetch(
-        `http://localhost:5000/api/tickets/${ticketId}/assign`,
+        `${API_BASE_URL}/api/tickets/${ticketId}/assign`,
         {
           method: 'PATCH',
           headers: {

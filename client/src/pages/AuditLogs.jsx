@@ -5,6 +5,10 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import Sidebar from '../components/Sidebar.jsx'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function AuditLogs() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -19,7 +23,7 @@ function AuditLogs() {
 
       const token = localStorage.getItem('token')
 
-      const response = await fetch('http://localhost:5000/api/audit-logs', {
+      const response = await fetch(`${API_BASE_URL}/api/audit-logs`, {
         headers: {
           Authorization: `Bearer ${token}`
         }

@@ -2,6 +2,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function TicketDetails() {
   const { ticketId } = useParams()
   const navigate = useNavigate()
@@ -28,7 +32,7 @@ function TicketDetails() {
       }
 
       const response = await fetch(
-        `http://localhost:5000/api/tickets/${ticketId}`,
+        `${API_BASE_URL}/api/tickets/${ticketId}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -57,7 +61,7 @@ function TicketDetails() {
       setCommentError('')
 
       const response = await fetch(
-        `http://localhost:5000/api/comments/${ticketId}`,
+        `${API_BASE_URL}/api/comments/${ticketId}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -99,7 +103,7 @@ function TicketDetails() {
       setSuccess('')
 
       const response = await fetch(
-        `http://localhost:5000/api/comments/${ticketId}`,
+        `${API_BASE_URL}/api/comments/${ticketId}`,
         {
           method: 'POST',
           headers: {

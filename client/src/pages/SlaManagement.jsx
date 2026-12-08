@@ -2,6 +2,10 @@
 import { useEffect, useState } from 'react'
 import Sidebar from '../components/Sidebar.jsx'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function SlaManagement() {
   const [slaData, setSlaData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -15,7 +19,7 @@ function SlaManagement() {
       const token = localStorage.getItem('token')
 
       const response = await fetch(
-        'http://localhost:5000/api/tickets/sla-overview',
+        `${API_BASE_URL}/api/tickets/sla-overview`,
         {
           headers: {
             Authorization: `Bearer ${token}`,

@@ -21,6 +21,12 @@ import {
 
 import Sidebar from '../components/Sidebar.jsx'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
+const API = `${API_BASE_URL}/api`
+
 function AdminDashboard() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -53,8 +59,6 @@ function AdminDashboard() {
 
   const [roleFilter, setRoleFilter] = useState('all')
   const [ticketFilter, setTicketFilter] = useState('all')
-
-  const API = 'http://localhost:5000/api'
 
   const staffMembers = users.filter(
     item => item.role === 'staff'

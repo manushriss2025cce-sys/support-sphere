@@ -2,6 +2,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -19,7 +23,7 @@ function Register() {
 
     try {
       const response = await fetch(
-        'http://localhost:5000/api/auth/register',
+        `${API_BASE_URL}/api/auth/register`,
         {
           method: 'POST',
           headers: {

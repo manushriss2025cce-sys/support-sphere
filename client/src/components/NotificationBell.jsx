@@ -1,6 +1,10 @@
 
 import { useEffect, useState } from 'react'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function NotificationBell() {
   const [notifications, setNotifications] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -22,7 +26,7 @@ function NotificationBell() {
       }
 
       const response = await fetch(
-        'http://localhost:5000/api/notifications',
+        `${API_BASE_URL}/api/notifications`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -50,7 +54,7 @@ function NotificationBell() {
   const markAsRead = async (id) => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/notifications/${id}/read`,
+        `${API_BASE_URL}/api/notifications/${id}/read`,
         {
           method: 'PATCH',
           headers: {
@@ -81,7 +85,7 @@ function NotificationBell() {
   const markAllAsRead = async () => {
     try {
       const response = await fetch(
-        'http://localhost:5000/api/notifications/read-all',
+        `${API_BASE_URL}/api/notifications/read-all`,
         {
           method: 'PATCH',
           headers: {

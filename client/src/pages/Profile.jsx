@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar.jsx'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function Profile() {
   const navigate = useNavigate()
   const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
@@ -31,7 +35,7 @@ function Profile() {
     try {
       setLoading(true)
 
-      const response = await fetch('http://localhost:5000/api/profile/update', {
+      const response = await fetch(`${API_BASE_URL}/api/profile/update`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -83,7 +87,7 @@ function Profile() {
     try {
       setPasswordLoading(true)
 
-      const response = await fetch('http://localhost:5000/api/profile/change-password', {
+      const response = await fetch(`${API_BASE_URL}/api/profile/change-password`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
