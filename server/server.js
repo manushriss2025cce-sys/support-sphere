@@ -24,9 +24,22 @@ const app = express()
 // Security
 app.use(helmet())
 
-// CORS
+// CORS - Allow local frontend and deployed Vercel frontend
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://support-sphere-pink.vercel.app',
+  'https://support-sphere-4qkj5npba-manu-9da1.vercel.app'
+]
+
 app.use(cors({
-  origin: 'http://localhost:5173'
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true)
+    } else {
+      callback(new Error('Not allowed by CORS'))
+    }
+  },
+  credentials: true
 }))
 
 // Body parser
