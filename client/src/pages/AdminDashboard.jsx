@@ -221,7 +221,7 @@ function AdminDashboard() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`
           },
-          // FIX: Backend expects staffId
+          // Backend expects staffId
           body: JSON.stringify({ staffId })
         }
       )
@@ -911,7 +911,13 @@ function AdminDashboard() {
 
                 <tbody className="divide-y divide-slate-100">
                   {filteredTickets.map(ticket => {
-                    const ticketId = ticket._id || ticket.id
+                    // IMPORTANT: API routes search using public ticketId
+                    const ticketId =
+                      ticket.ticketId || ticket._id || ticket.id
+
+                    // Use MongoDB ID for React row identity
+                    const rowKey =
+                      ticket._id || ticket.id || ticket.ticketId
 
                     const assignedId =
                       ticket.assignedTo?._id ||
@@ -920,7 +926,7 @@ function AdminDashboard() {
                       ''
 
                     return (
-                      <tr key={ticketId}>
+                      <tr key={rowKey}>
                         <td className="px-4 py-4 font-medium text-slate-700">
                           {ticket.ticketId || ticketId}
                         </td>
