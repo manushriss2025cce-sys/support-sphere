@@ -204,8 +204,10 @@ function AdminDashboard() {
     }
   }
 
-  // ASSIGN TICKET
+  // ASSIGN TICKET TO STAFF
   const assignTicket = async (ticketId, staffId) => {
+    if (!staffId) return
+
     try {
       setUpdatingTicket(ticketId)
       setError('')
@@ -219,7 +221,8 @@ function AdminDashboard() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`
           },
-          body: JSON.stringify({ assignedTo: staffId })
+          // FIX: Backend expects staffId
+          body: JSON.stringify({ staffId })
         }
       )
 
@@ -230,6 +233,7 @@ function AdminDashboard() {
       }
 
       await fetchTickets()
+
       setSuccess('Ticket assigned successfully')
     } catch (err) {
       setError(err.message)
@@ -413,10 +417,6 @@ function AdminDashboard() {
     item => item.role === 'staff'
   ).length
 
-  const totalCustomers = users.filter(
-    item => item.role === 'customer'
-  ).length
-
   const resolutionRate = totalTickets
     ? Math.round((resolvedTickets / totalTickets) * 100)
     : 0
@@ -548,7 +548,6 @@ function AdminDashboard() {
         {error && (
           <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
-
             <button
               onClick={() => setError('')}
               className="ml-3 font-bold"
@@ -561,7 +560,6 @@ function AdminDashboard() {
         {success && (
           <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
             {success}
-
             <button
               onClick={() => setSuccess('')}
               className="ml-3 font-bold"
@@ -572,83 +570,62 @@ function AdminDashboard() {
         )}
 
         {/* OVERVIEW */}
-        <section
-          id="overview"
-          className="mb-10 scroll-mt-6"
-        >
+        <section id="overview" className="mb-10 scroll-mt-6">
           <h2 className="mb-5 text-xl font-bold text-slate-800">
             Overview
           </h2>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-
             <div className="rounded-xl bg-white p-6 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Total Tickets
-              </p>
+              <p className="text-sm text-slate-500">Total Tickets</p>
               <h3 className="mt-3 text-3xl font-bold text-slate-800">
                 {loading ? '...' : totalTickets}
               </h3>
             </div>
 
             <div className="rounded-xl bg-white p-6 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Open Tickets
-              </p>
+              <p className="text-sm text-slate-500">Open Tickets</p>
               <h3 className="mt-3 text-3xl font-bold text-yellow-600">
                 {loading ? '...' : openTickets}
               </h3>
             </div>
 
             <div className="rounded-xl bg-white p-6 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Total Users
-              </p>
+              <p className="text-sm text-slate-500">Total Users</p>
               <h3 className="mt-3 text-3xl font-bold text-blue-600">
                 {usersLoading ? '...' : totalUsers}
               </h3>
             </div>
 
             <div className="rounded-xl bg-white p-6 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Resolution Rate
-              </p>
+              <p className="text-sm text-slate-500">Resolution Rate</p>
               <h3 className="mt-3 text-3xl font-bold text-green-600">
                 {loading ? '...' : `${resolutionRate}%`}
               </h3>
             </div>
-
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
-
             <div className="rounded-xl bg-white p-5 shadow-sm">
-              <p className="text-sm text-slate-500">
-                In Progress
-              </p>
+              <p className="text-sm text-slate-500">In Progress</p>
               <h3 className="mt-2 text-2xl font-bold text-blue-600">
                 {inProgressTickets}
               </h3>
             </div>
 
             <div className="rounded-xl bg-white p-5 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Resolved / Closed
-              </p>
+              <p className="text-sm text-slate-500">Resolved / Closed</p>
               <h3 className="mt-2 text-2xl font-bold text-green-600">
                 {resolvedTickets}
               </h3>
             </div>
 
             <div className="rounded-xl bg-white p-5 shadow-sm">
-              <p className="text-sm text-slate-500">
-                Staff Members
-              </p>
+              <p className="text-sm text-slate-500">Staff Members</p>
               <h3 className="mt-2 text-2xl font-bold text-purple-600">
                 {totalStaff}
               </h3>
             </div>
-
           </div>
         </section>
 
@@ -659,7 +636,6 @@ function AdminDashboard() {
           </h2>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-
             <div className="rounded-xl bg-white p-6 shadow-sm">
               <h3 className="mb-5 font-semibold text-slate-800">
                 Ticket Status Distribution
@@ -684,7 +660,6 @@ function AdminDashboard() {
                         />
                       ))}
                     </Pie>
-
                     <Tooltip />
                     <Legend />
                   </PieChart>
@@ -704,7 +679,6 @@ function AdminDashboard() {
                     <XAxis dataKey="month" />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-
                     <Bar
                       dataKey="tickets"
                       fill="#3B82F6"
@@ -714,7 +688,6 @@ function AdminDashboard() {
                 </ResponsiveContainer>
               </div>
             </div>
-
           </div>
 
           <div className="mt-6 rounded-xl bg-white p-6 shadow-sm">
@@ -730,14 +703,12 @@ function AdminDashboard() {
                   <YAxis allowDecimals={false} />
                   <Tooltip />
                   <Legend />
-
                   <Bar
                     dataKey="assigned"
                     name="Assigned"
                     fill="#3B82F6"
                     radius={[5, 5, 0, 0]}
                   />
-
                   <Bar
                     dataKey="completed"
                     name="Completed"
@@ -760,7 +731,6 @@ function AdminDashboard() {
               <h2 className="text-xl font-bold text-slate-800">
                 User Management
               </h2>
-
               <p className="mt-1 text-sm text-slate-500">
                 View users and manage account roles
               </p>
@@ -877,7 +847,6 @@ function AdminDashboard() {
               <h2 className="text-xl font-bold text-slate-800">
                 All Support Tickets
               </h2>
-
               <p className="mt-1 text-sm text-slate-500">
                 Manage, assign and update support tickets
               </p>
