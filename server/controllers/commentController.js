@@ -41,11 +41,22 @@ export const addComment = async (req, res) => {
       })
     }
 
+    // Save the conversation message
     const comment = await Comment.create({
       ticket: ticket._id,
       user: req.user._id,
       message: message.trim()
     })
+
+    // Record the first actual staff/admin response
+    // Customer messages must not count as staff responses.
+    if (
+      ['staff', 'admin'].includes(req.user.role) &&
+      !ticket.firstResponseAt
+    ) {
+      ticket.firstResponseAt = new Date()
+      await ticket.save()
+    }
 
     const populatedComment = await Comment.findById(comment._id)
       .populate('user', 'name email role')
