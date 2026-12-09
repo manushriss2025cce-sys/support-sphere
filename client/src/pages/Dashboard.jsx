@@ -32,15 +32,13 @@ function Dashboard() {
   const [success, setSuccess] = useState('')
 
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('Technical')
+  const [category, setCategory] = useState('Technical Issue')
   const [priority, setPriority] = useState('Medium')
   const [description, setDescription] = useState('')
 
   // FETCH CUSTOMER TICKETS
-  const fetchTickets = async () => {
+  const fetchTickets = async (showError = true) => {
     try {
-      setError('')
-
       const response = await fetch(`${API}/tickets/my-tickets`, {
         headers: {
           Authorization: `Bearer ${token}`
@@ -53,13 +51,17 @@ function Dashboard() {
         throw new Error(data.message || 'Unable to load tickets')
       }
 
-      setTickets(
-        Array.isArray(data)
-          ? data
-          : data.tickets || []
-      )
+      const ticketList = Array.isArray(data)
+        ? data
+        : data.tickets || []
+
+      setTickets(ticketList)
+      return ticketList
     } catch (err) {
-      setError(err.message)
+      if (showError) {
+        setError(err.message || 'Unable to load tickets')
+      }
+      return null
     } finally {
       setLoading(false)
     }
@@ -94,13 +96,20 @@ function Dashboard() {
   // REFRESH TICKETS
   const handleRefresh = async () => {
     setRefreshing(true)
-    await fetchTickets()
-    setRefreshing(false)
+    setError('')
+
+    try {
+      await fetchTickets()
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   // CREATE NEW TICKET
   const handleCreateTicket = async (e) => {
     e.preventDefault()
+
+    if (creating) return
 
     setError('')
     setSuccess('')
@@ -110,9 +119,9 @@ function Dashboard() {
       return
     }
 
-    try {
-      setCreating(true)
+    setCreating(true)
 
+    try {
       const response = await fetch(`${API}/tickets`, {
         method: 'POST',
         headers: {
@@ -133,20 +142,51 @@ function Dashboard() {
         throw new Error(data.message || 'Unable to create ticket')
       }
 
+      // Read the newly created ticket from the API response.
+      const newTicket = data.ticket || data.newTicket || (
+        data._id || data.ticketId ? data : null
+      )
+
+      // Clear the form immediately after successful creation.
       setTitle('')
-      setCategory('Technical')
+      setCategory('Technical Issue')
       setPriority('Medium')
       setDescription('')
 
-      setSuccess('Support ticket created successfully!')
+      // Add the new ticket immediately if the backend returned it.
+      if (newTicket) {
+        setTickets(previousTickets => {
+          const alreadyExists = previousTickets.some(ticket =>
+            ticket._id === newTicket._id ||
+            ticket.ticketId === newTicket.ticketId
+          )
 
-      await fetchTickets()
+          if (alreadyExists) return previousTickets
 
-      document.getElementById('tickets')?.scrollIntoView({
-        behavior: 'smooth'
-      })
+          return [newTicket, ...previousTickets]
+        })
+      }
+
+      setSuccess(
+        'Support ticket created successfully! Your ticket is saved.'
+      )
+
+      // Release the submit button without waiting for ticket refresh.
+      setCreating(false)
+
+      // Refresh the ticket list in the background.
+      fetchTickets(false)
+
+      // Navigate to the ticket list.
+      setTimeout(() => {
+        document.getElementById('tickets')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start'
+        })
+      }, 100)
+
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Unable to create ticket')
     } finally {
       setCreating(false)
     }
@@ -176,19 +216,14 @@ function Dashboard() {
     switch ((status || '').toLowerCase()) {
       case 'open':
         return 'bg-amber-100 text-amber-700'
-
       case 'assigned':
         return 'bg-purple-100 text-purple-700'
-
       case 'in progress':
         return 'bg-blue-100 text-blue-700'
-
       case 'resolved':
         return 'bg-green-100 text-green-700'
-
       case 'closed':
         return 'bg-slate-200 text-slate-700'
-
       default:
         return 'bg-slate-100 text-slate-600'
     }
@@ -199,13 +234,10 @@ function Dashboard() {
     switch ((value || '').toLowerCase()) {
       case 'high':
         return 'text-red-600'
-
       case 'medium':
         return 'text-amber-600'
-
       case 'low':
         return 'text-green-600'
-
       default:
         return 'text-slate-600'
     }
@@ -214,7 +246,6 @@ function Dashboard() {
   return (
     <div className="flex min-h-screen bg-slate-100">
 
-      {/* CUSTOMER SIDEBAR */}
       <Sidebar role="customer" />
 
       <div className="min-w-0 flex-1">
@@ -258,7 +289,7 @@ function Dashboard() {
             </div>
           )}
 
-          {/* DASHBOARD STATISTICS */}
+          {/* OVERVIEW */}
           <section id="overview" className="scroll-mt-6">
 
             <h2 className="mb-5 text-xl font-bold text-slate-800">
@@ -335,6 +366,7 @@ function Dashboard() {
                   onChange={e => setTitle(e.target.value)}
                   placeholder="Enter your issue title"
                   required
+                  disabled={creating}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
                 />
               </div>
@@ -349,12 +381,14 @@ function Dashboard() {
                   <select
                     value={category}
                     onChange={e => setCategory(e.target.value)}
+                    disabled={creating}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm"
                   >
-                    <option value="Technical">Technical</option>
+                    <option value="Payment">Payment</option>
+                    <option value="Order">Order</option>
+                    <option value="Technical Issue">Technical Issue</option>
                     <option value="Account">Account</option>
-                    <option value="Billing">Billing</option>
-                    <option value="General">General</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
 
@@ -366,6 +400,7 @@ function Dashboard() {
                   <select
                     value={priority}
                     onChange={e => setPriority(e.target.value)}
+                    disabled={creating}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm"
                   >
                     <option value="Low">Low</option>
@@ -387,6 +422,7 @@ function Dashboard() {
                   placeholder="Explain your issue in detail..."
                   rows={5}
                   required
+                  disabled={creating}
                   className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
                 />
               </div>
@@ -475,7 +511,7 @@ function Dashboard() {
 
                     {tickets.map(ticket => (
 
-                      <tr key={ticket._id || ticket.id}>
+                      <tr key={ticket._id || ticket.id || ticket.ticketId}>
 
                         <td className="px-4 py-4 font-medium text-slate-700">
                           {ticket.ticketId || ticket._id}
@@ -486,7 +522,7 @@ function Dashboard() {
                         </td>
 
                         <td className="px-4 py-4 text-slate-600">
-                          {ticket.category || 'General'}
+                          {ticket.category || 'Other'}
                         </td>
 
                         <td className={`px-4 py-4 font-semibold ${getPriorityStyle(ticket.priority)}`}>

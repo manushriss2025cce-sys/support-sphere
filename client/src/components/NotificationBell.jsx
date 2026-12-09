@@ -1,5 +1,6 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
@@ -9,6 +10,9 @@ function NotificationBell() {
   const [notifications, setNotifications] = useState([])
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  const dropdownRef = useRef(null)
+  const buttonRef = useRef(null)
 
   const token = localStorage.getItem('token')
 
@@ -37,7 +41,9 @@ function NotificationBell() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Failed to fetch notifications')
+        throw new Error(
+          data.message || 'Failed to fetch notifications'
+        )
       }
 
       setNotifications(data.notifications || [])
@@ -66,7 +72,9 @@ function NotificationBell() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Failed to mark notification as read')
+        throw new Error(
+          data.message || 'Failed to mark notification as read'
+        )
       }
 
       setNotifications((previous) =>
@@ -77,7 +85,7 @@ function NotificationBell() {
         )
       )
     } catch (error) {
-      console.error(error.message)
+      console.error('Mark as read error:', error.message)
     }
   }
 
@@ -97,7 +105,9 @@ function NotificationBell() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Failed to update notifications')
+        throw new Error(
+          data.message || 'Failed to update notifications'
+        )
       }
 
       setNotifications((previous) =>
@@ -107,7 +117,7 @@ function NotificationBell() {
         }))
       )
     } catch (error) {
-      console.error(error.message)
+      console.error('Mark all as read error:', error.message)
     }
   }
 
@@ -122,102 +132,163 @@ function NotificationBell() {
     return () => clearInterval(interval)
   }, [])
 
+  // CLOSE WHEN CLICKING OUTSIDE OR PRESSING ESCAPE
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleOutsideClick = (event) => {
+      const clickedInsideDropdown =
+        dropdownRef.current?.contains(event.target)
+
+      const clickedBellButton =
+        buttonRef.current?.contains(event.target)
+
+      if (!clickedInsideDropdown && !clickedBellButton) {
+        setIsOpen(false)
+      }
+    }
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('touchstart', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('touchstart', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isOpen])
+
   return (
-    <div className="relative">
-      {/* NOTIFICATION BUTTON */}
-      <button
-        onClick={() => {
-          setIsOpen((previous) => !previous)
-          if (!isOpen) {
-            fetchNotifications()
-          }
-        }}
-        className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-        aria-label="Notifications"
-      >
-        <span className="text-2xl">🔔</span>
+    <>
+      {/* NOTIFICATION BELL */}
+      <div className="relative flex shrink-0 items-center">
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={() => {
+            if (!isOpen) {
+              fetchNotifications()
+            }
 
-        {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
-            {unreadCount}
-          </span>
-        )}
-      </button>
+            setIsOpen((previous) => !previous)
+          }}
+          className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+          aria-label="Notifications"
+          aria-expanded={isOpen}
+        >
+          <span className="text-2xl">🔔</span>
 
-      {/* NOTIFICATION DROPDOWN */}
-      {isOpen && (
-        <div className="absolute right-0 z-50 mt-3 w-80 rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96">
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      </div>
 
-          <div className="flex items-center justify-between border-b p-4">
-            <div>
-              <h3 className="font-bold text-slate-900">
-                Notifications
-              </h3>
-              <p className="text-xs text-slate-500">
-                {unreadCount} unread notification(s)
-              </p>
+      {/* NOTIFICATION DROPDOWN USING REACT PORTAL */}
+      {isOpen &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            className="
+              fixed right-4 top-20 z-[99999]
+              flex max-h-[75vh]
+              w-[min(24rem,calc(100vw-2rem))]
+              flex-col overflow-hidden
+              rounded-xl border border-slate-200
+              bg-white shadow-2xl
+            "
+          >
+            {/* HEADER */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 p-4">
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Notifications
+                </h3>
+
+                <p className="text-xs text-slate-500">
+                  {unreadCount} unread notification(s)
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={markAllAsRead}
+                disabled={unreadCount === 0}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:text-slate-400"
+              >
+                Mark all as read
+              </button>
             </div>
 
-            <button
-              onClick={markAllAsRead}
-              disabled={unreadCount === 0}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:text-slate-400"
-            >
-              Mark all as read
-            </button>
-          </div>
+            {/* NOTIFICATION LIST */}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {loading ? (
+                <p className="p-6 text-center text-sm text-slate-500">
+                  Loading notifications...
+                </p>
+              ) : notifications.length === 0 ? (
+                <p className="p-6 text-center text-sm text-slate-500">
+                  No notifications yet
+                </p>
+              ) : (
+                notifications.map((notification) => (
+                  <button
+                    type="button"
+                    key={notification._id}
+                    onClick={() => markAsRead(notification._id)}
+                    className={`w-full border-b border-slate-100 p-4 text-left transition hover:bg-slate-50 ${
+                      notification.isRead
+                        ? 'bg-white'
+                        : 'bg-blue-50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="break-words text-sm font-semibold text-slate-800">
+                        {notification.title}
+                      </p>
 
-          <div className="max-h-96 overflow-y-auto">
-            {loading ? (
-              <p className="p-6 text-center text-sm text-slate-500">
-                Loading notifications...
-              </p>
-            ) : notifications.length === 0 ? (
-              <p className="p-6 text-center text-sm text-slate-500">
-                No notifications yet
-              </p>
-            ) : (
-              notifications.map((notification) => (
-                <button
-                  key={notification._id}
-                  onClick={() => markAsRead(notification._id)}
-                  className={`w-full border-b p-4 text-left transition hover:bg-slate-50 ${
-                    notification.isRead ? 'bg-white' : 'bg-blue-50'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-semibold text-slate-800">
-                      {notification.title}
+                      {!notification.isRead && (
+                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600" />
+                      )}
+                    </div>
+
+                    <p className="mt-1 break-words text-sm text-slate-600">
+                      {notification.message}
                     </p>
 
-                    {!notification.isRead && (
-                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600" />
-                    )}
-                  </div>
+                    <p className="mt-2 text-xs text-slate-400">
+                      {new Date(
+                        notification.createdAt
+                      ).toLocaleString()}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
 
-                  <p className="mt-1 text-sm text-slate-600">
-                    {notification.message}
-                  </p>
-
-                  <p className="mt-2 text-xs text-slate-400">
-                    {new Date(notification.createdAt).toLocaleString()}
-                  </p>
-                </button>
-              ))
-            )}
-          </div>
-
-          <div className="border-t p-3 text-center">
-            <button
-              onClick={() => fetchNotifications()}
-              className="text-sm font-semibold text-blue-600 hover:text-blue-800"
-            >
-              Refresh Notifications
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+            {/* FOOTER */}
+            <div className="shrink-0 border-t border-slate-200 p-3 text-center">
+              <button
+                type="button"
+                onClick={() => fetchNotifications()}
+                className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+              >
+                Refresh Notifications
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
   )
 }
 

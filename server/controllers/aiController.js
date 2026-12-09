@@ -15,7 +15,7 @@ export const chatWithAI = async (req, res) => {
     const userMessage = message.trim().toLowerCase()
     let reply = ''
 
-    // CHECK FOR A SPECIFIC TICKET ID
+    // SPECIFIC TICKET TRACKING
     const ticketIdMatch = message.match(/\bTKT-\d+\b/i)
 
     if (ticketIdMatch) {
@@ -32,6 +32,28 @@ export const chatWithAI = async (req, res) => {
       ) {
         reply = `I couldn't find an accessible ticket with ID ${ticketId}. Please check the ticket ID.`
       } else {
+        let nextStep = ''
+
+        if (ticket.status === 'Open' && !ticket.assignedTo) {
+          nextStep =
+            'Your ticket has not yet been assigned to a support staff member. Our support team needs to review and assign it.'
+        } else if (ticket.status === 'Assigned') {
+          nextStep =
+            `Your ticket has been assigned to ${ticket.assignedTo?.name || 'a support staff member'}. They can now review your issue.`
+        } else if (ticket.status === 'In Progress') {
+          nextStep =
+            'A support staff member is currently working on your issue.'
+        } else if (ticket.status === 'Resolved') {
+          nextStep =
+            'Your ticket has been marked as resolved. Please check whether your issue is fixed.'
+        } else if (ticket.status === 'Closed') {
+          nextStep =
+            'Your ticket is closed. If the issue continues, you can create a new support ticket.'
+        } else if (ticket.status === 'Open') {
+          nextStep =
+            'Your ticket is open and waiting for the support team to review it.'
+        }
+
         reply = `Here are the details of your ticket:
 
 Ticket ID: ${ticket.ticketId}
@@ -42,19 +64,13 @@ Current Status: ${ticket.status}
 Assigned Staff: ${ticket.assignedTo?.name || 'Not assigned'}
 Created On: ${new Date(ticket.createdAt).toLocaleDateString()}
 
-${
-  ['Resolved', 'Closed'].includes(ticket.status)
-    ? 'Your ticket has been completed.'
-    : 'Your ticket is still being handled by our support team.'
-}`
+${nextStep}`
       }
     }
 
-    // SHOW RECENT TICKETS
+    // RECENT TICKETS
     else if (
-      /\b(my|recent|show|list|check)\b.*\btickets?\b|\btickets?\b.*\b(status|recent|list)\b/i.test(
-        userMessage
-      )
+      /\b(my|recent|show|list|check)\b.*\btickets?\b|\btickets?\b.*\b(status|recent|list)\b/i.test(userMessage)
     ) {
       let filter = {}
 
@@ -88,38 +104,67 @@ Priority: ${ticket.priority}
     }
 
     // GREETING
-    else if (
-      /\b(hello|hi|hey)\b/i.test(userMessage)
-    ) {
+    else if (/^(hello|hi|hey)\b/i.test(userMessage)) {
       reply = 'Hello! Welcome to SupportSphere AI. How can I help you today?'
     }
 
-    // TICKET HELP
-    else if (userMessage.includes('ticket')) {
-      reply = 'I can help you check your ticket status. Please provide your Ticket ID (for example, TKT-1234567890), or ask me to show your recent tickets.'
-    }
-
-    // PASSWORD AND LOGIN
+    // PASSWORD AND LOGIN HELP
     else if (
-      userMessage.includes('password') ||
-      userMessage.includes('login')
+      /\b(password|login|log in|sign in|signin|forgot password|account access)\b/i.test(userMessage)
     ) {
-      reply = 'If you are having login problems, check your email and password. You can also use the Forgot Password option to reset your password.'
+      reply = `I'm sorry you're experiencing login difficulties.
+
+Please try these steps:
+
+1. Check that your registered email address is correct.
+2. Make sure your password is entered correctly.
+3. If you forgot your password, select "Forgot Password" on the login page.
+4. Follow the password reset instructions sent to your registered email.
+
+If the problem continues, you can create a support ticket so our team can investigate. Please do not share your password with anyone.`
     }
 
-    // PAYMENT
-    else if (userMessage.includes('payment')) {
-      reply = 'I can help with payment-related issues. Please create a support ticket with the payment details. Do not share your card number or password.'
+    // ORDER TRACKING AND DELIVERY HELP
+    else if (
+      /\b(order|orders|delivery|deliveries|shipment|shipping|tracking|track|parcel|package)\b/i.test(userMessage)
+    ) {
+      if (
+        /\b(late|delayed|delay|not received|not delivered|missing|lost|where is|cannot track|can't track|unable to track|not tracking)\b/i.test(userMessage)
+      ) {
+        reply = `I'm sorry you're having trouble with your order.
+
+Please try these steps:
+
+1. Check your order confirmation email for the order ID.
+2. Open the order history section of the website or app where you placed the order.
+3. Check the latest tracking information and estimated delivery date.
+4. If the tracking information is not updating, contact the seller or delivery provider.
+
+If your order is delayed, missing, or still cannot be tracked, please create a support ticket with your order ID and relevant details so our support team can investigate.
+
+Please do not share payment passwords or sensitive card information.`
+      } else {
+        reply = `I can help with order-related queries.
+
+You can check your order history for the latest order status, tracking information and estimated delivery date.
+
+If you are facing an issue with your order, please describe it or create a support ticket so our team can assist you.`
+      }
+    }
+
+    // PAYMENT HELP
+    else if (/\b(payment|paid|transaction|refund|billing|charged)\b/i.test(userMessage)) {
+      reply = 'I can help with payment-related issues. Please create a support ticket with the relevant payment details. Do not share your card number, CVV or password.'
     }
 
     // THANK YOU
-    else if (userMessage.includes('thank')) {
+    else if (/\b(thank|thanks)\b/i.test(userMessage)) {
       reply = 'You are welcome! Let me know if you need any more help.'
     }
 
     // GENERAL HELP
-    else if (userMessage.includes('help')) {
-      reply = 'I can assist you with login issues, password problems, ticket status and general support questions. What do you need help with?'
+    else if (/\bhelp\b/i.test(userMessage)) {
+      reply = 'I can assist you with login issues, password problems, order tracking, delivery queries, ticket status, payment queries and general support questions. What do you need help with?'
     }
 
     // DEFAULT RESPONSE
@@ -132,7 +177,6 @@ Priority: ${ticket.priority}
       reply,
       assistant: 'SupportSphere AI',
     })
-
   } catch (error) {
     console.error('AI Chat Error:', error)
 

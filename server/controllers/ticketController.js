@@ -38,28 +38,55 @@ const calculateSLA = (priority) => {
   const now = new Date()
 
   return {
-    responseDueAt: new Date(
-      now.getTime() + sla.response * 60 * 60 * 1000
-    ),
-    resolutionDueAt: new Date(
-      now.getTime() + sla.resolution * 60 * 60 * 1000
-    )
+    responseDueAt: new Date(now.getTime() + sla.response * 3600000),
+    resolutionDueAt: new Date(now.getTime() + sla.resolution * 3600000)
   }
+}
+
+// CHECK USER ACCESS TO A TICKET
+const canAccessTicket = (ticket, user) => {
+  if (user.role === 'admin') return true
+
+  const createdById = ticket.createdBy?._id || ticket.createdBy
+  const assignedToId = ticket.assignedTo?._id || ticket.assignedTo
+
+  if (user.role === 'staff') {
+    return assignedToId &&
+      String(assignedToId) === String(user._id)
+  }
+
+  if (user.role === 'customer') {
+    return String(createdById) === String(user._id)
+  }
+
+  return false
 }
 
 // CREATE TICKET
 export const createTicket = async (req, res) => {
   try {
     const { title, category, priority, description } = req.body
-    const selectedPriority = priority || 'Medium'
+
+    if (
+      typeof title !== 'string' || !title.trim() ||
+      typeof category !== 'string' || !category.trim() ||
+      typeof description !== 'string' || !description.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Title, category and description are required.'
+      })
+    }
+
+    const selectedPriority = SLA_HOURS[priority] ? priority : 'Medium'
     const slaDeadlines = calculateSLA(selectedPriority)
 
     const ticket = await Ticket.create({
       ticketId: `TKT-${Date.now()}`,
-      title,
-      category,
+      title: title.trim(),
+      category: category.trim(),
       priority: selectedPriority,
-      description,
+      description: description.trim(),
       createdBy: req.user._id,
       ...slaDeadlines
     })
@@ -74,25 +101,21 @@ export const createTicket = async (req, res) => {
       targetType: 'Ticket'
     })
 
-    try {
-      const admins = await User.find({ role: 'admin' }).select('_id')
+    const admins = await User.find({ role: 'admin' }).select('_id')
 
-      await Promise.all(
-        admins.map(admin =>
-          notifyInApp({
-            recipient: admin._id,
-            ticket: ticket._id,
-            title: 'New Ticket Created',
-            message: `${ticket.createdBy?.name || 'A customer'} created ticket ${ticket.ticketId}: ${ticket.title}`,
-            type: 'TICKET_CREATED'
-          })
-        )
+    await Promise.all(
+      admins.map(admin =>
+        notifyInApp({
+          recipient: admin._id,
+          ticket: ticket._id,
+          title: 'New Ticket Created',
+          message: `${ticket.createdBy?.name || 'A customer'} created ticket ${ticket.ticketId}: ${ticket.title}`,
+          type: 'TICKET_CREATED'
+        })
       )
-    } catch (error) {
-      console.error('Admin notification error:', error.message)
-    }
+    )
 
-    await notifyEmail(
+    void notifyEmail(
       ticket.createdBy?.email,
       `SupportSphere - Ticket Created (${ticket.ticketId})`,
       `
@@ -105,20 +128,22 @@ export const createTicket = async (req, res) => {
         <p><b>Priority:</b> ${ticket.priority}</p>
         <p><b>Response Deadline:</b> ${ticket.responseDueAt}</p>
         <p><b>Resolution Deadline:</b> ${ticket.resolutionDueAt}</p>
-        <p>Our support team will review your request.</p>
         <p>Thank you for using SupportSphere!</p>
       `
     )
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Ticket created successfully!',
       ticket
     })
   } catch (error) {
-    res.status(500).json({
+    console.error('Create ticket error:', error)
+
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: 'Unable to create ticket.',
+      error: error.message
     })
   }
 }
@@ -126,26 +151,28 @@ export const createTicket = async (req, res) => {
 // GET MY CUSTOMER TICKETS
 export const getMyTickets = async (req, res) => {
   try {
-    const tickets = await Ticket.find({
-      createdBy: req.user._id
-    })
+    const tickets = await Ticket.find({ createdBy: req.user._id })
+      .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email')
       .sort({ createdAt: -1 })
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       totalTickets: tickets.length,
       tickets
     })
   } catch (error) {
-    res.status(500).json({
+    console.error('Get my tickets error:', error)
+    return res.status(500).json({
       success: false,
       message: error.message
     })
   }
 }
 
-// GET ALL TICKETS - STAFF / ADMIN
+// GET ALL TICKETS
+// ADMIN: ALL TICKETS
+// STAFF: ONLY ASSIGNED TICKETS
 export const getAllTickets = async (req, res) => {
   try {
     if (!['staff', 'admin'].includes(req.user.role)) {
@@ -155,18 +182,23 @@ export const getAllTickets = async (req, res) => {
       })
     }
 
-    const tickets = await Ticket.find()
+    const filter = req.user.role === 'admin'
+      ? {}
+      : { assignedTo: req.user._id }
+
+    const tickets = await Ticket.find(filter)
       .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email')
       .sort({ createdAt: -1 })
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       totalTickets: tickets.length,
       tickets
     })
   } catch (error) {
-    res.status(500).json({
+    console.error('Get all tickets error:', error)
+    return res.status(500).json({
       success: false,
       message: error.message
     })
@@ -179,24 +211,27 @@ export const getMyAssignedTickets = async (req, res) => {
     if (!['staff', 'admin'].includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Access denied. Staff only.'
+        message: 'Access denied'
       })
     }
 
-    const tickets = await Ticket.find({
-      assignedTo: req.user._id
-    })
+    const filter = req.user.role === 'admin'
+      ? {}
+      : { assignedTo: req.user._id }
+
+    const tickets = await Ticket.find(filter)
       .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email')
       .sort({ createdAt: -1 })
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       totalTickets: tickets.length,
       tickets
     })
   } catch (error) {
-    res.status(500).json({
+    console.error('Get assigned tickets error:', error)
+    return res.status(500).json({
       success: false,
       message: error.message
     })
@@ -219,25 +254,17 @@ export const getTicketDetails = async (req, res) => {
       })
     }
 
-    if (
-      req.user.role === 'customer' &&
-      ticket.createdBy?._id.toString() !== req.user._id.toString()
-    ) {
+    if (!canAccessTicket(ticket, req.user)) {
       return res.status(403).json({
         success: false,
         message: 'Access denied'
       })
     }
 
-    res.status(200).json({
-      success: true,
-      ticket
-    })
+    return res.status(200).json({ success: true, ticket })
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    })
+    console.error('Get ticket details error:', error)
+    return res.status(500).json({ success: false, message: error.message })
   }
 }
 
@@ -254,11 +281,7 @@ export const updateTicketStatus = async (req, res) => {
     const { status } = req.body
 
     const allowedStatuses = [
-      'Open',
-      'Assigned',
-      'In Progress',
-      'Resolved',
-      'Closed'
+      'Open', 'Assigned', 'In Progress', 'Resolved', 'Closed'
     ]
 
     if (!allowedStatuses.includes(status)) {
@@ -279,20 +302,22 @@ export const updateTicketStatus = async (req, res) => {
       })
     }
 
-    ticket.status = status
-
-    if (
-      !ticket.firstResponseAt &&
-      ['In Progress', 'Resolved', 'Closed'].includes(status)
-    ) {
-      ticket.firstResponseAt = new Date()
+    if (!canAccessTicket(ticket, req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can update only tickets assigned to you.'
+      })
     }
 
-    if (
-      ['Resolved', 'Closed'].includes(status) &&
-      !ticket.resolvedAt
-    ) {
-      ticket.resolvedAt = new Date()
+    const previousStatus = ticket.status
+    ticket.status = status
+
+    if (status === 'Resolved' || status === 'Closed') {
+      if (!ticket.resolvedAt) {
+        ticket.resolvedAt = new Date()
+      }
+    } else {
+      ticket.resolvedAt = null
     }
 
     await ticket.save()
@@ -302,7 +327,7 @@ export const updateTicketStatus = async (req, res) => {
 
     await auditLogger({
       action: 'TICKET_STATUS_UPDATED',
-      description: `Ticket ${ticket.ticketId} status changed to ${status}.`,
+      description: `Ticket ${ticket.ticketId} status changed from ${previousStatus} to ${status}.`,
       performedBy: req.user._id,
       targetId: ticket._id,
       targetType: 'Ticket'
@@ -318,37 +343,27 @@ export const updateTicketStatus = async (req, res) => {
       })
     }
 
-    const subject =
-      status === 'Resolved'
-        ? `SupportSphere - Your Ticket is Resolved (${ticket.ticketId})`
-        : `SupportSphere - Ticket Status Updated (${ticket.ticketId})`
-
-    const message =
-      status === 'Resolved'
-        ? 'Your support issue has been resolved successfully.'
-        : `Your ticket status has been updated to ${status}.`
-
-    await notifyEmail(
+    void notifyEmail(
       ticket.createdBy?.email,
-      subject,
+      `SupportSphere - Ticket Status Updated (${ticket.ticketId})`,
       `
         <h2>Ticket Status Update</h2>
         <p>Hello ${ticket.createdBy?.name || 'Customer'},</p>
-        <p>${message}</p>
+        <p>Your ticket status has been updated to ${status}.</p>
         <p><b>Ticket ID:</b> ${ticket.ticketId}</p>
         <p><b>Title:</b> ${ticket.title}</p>
         <p><b>Current Status:</b> ${ticket.status}</p>
-        <p>Thank you for using SupportSphere!</p>
       `
     )
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Ticket status updated successfully',
       ticket
     })
   } catch (error) {
-    res.status(500).json({
+    console.error('Update ticket status error:', error)
+    return res.status(500).json({
       success: false,
       message: error.message
     })
@@ -358,10 +373,10 @@ export const updateTicketStatus = async (req, res) => {
 // GET STAFF MEMBERS
 export const getStaffMembers = async (req, res) => {
   try {
-    if (!['staff', 'admin'].includes(req.user.role)) {
+    if (req.user.role !== 'admin') {
       return res.status(403).json({
         success: false,
-        message: 'Access denied'
+        message: 'Only admins can view staff members.'
       })
     }
 
@@ -369,12 +384,10 @@ export const getStaffMembers = async (req, res) => {
       role: 'staff'
     }).select('name email')
 
-    res.status(200).json({
-      success: true,
-      staffMembers
-    })
+    return res.status(200).json({ success: true, staffMembers })
   } catch (error) {
-    res.status(500).json({
+    console.error('Get staff members error:', error)
+    return res.status(500).json({
       success: false,
       message: error.message
     })
@@ -384,14 +397,21 @@ export const getStaffMembers = async (req, res) => {
 // ASSIGN TICKET TO STAFF
 export const assignTicket = async (req, res) => {
   try {
-    if (!['staff', 'admin'].includes(req.user.role)) {
+    if (req.user.role !== 'admin') {
       return res.status(403).json({
         success: false,
-        message: 'Access denied'
+        message: 'Only admins can assign tickets.'
       })
     }
 
     const { staffId } = req.body
+
+    if (!staffId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Staff ID is required.'
+      })
+    }
 
     const staffMember = await User.findOne({
       _id: staffId,
@@ -411,10 +431,7 @@ export const assignTicket = async (req, res) => {
         assignedTo: staffId,
         status: 'Assigned'
       },
-      {
-        new: true,
-        runValidators: true
-      }
+      { new: true, runValidators: true }
     )
       .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email')
@@ -444,49 +461,35 @@ export const assignTicket = async (req, res) => {
       })
     }
 
-    await notifyEmail(
+    void notifyEmail(
       ticket.createdBy?.email,
       `SupportSphere - Staff Assigned (${ticket.ticketId})`,
-      `
-        <h2>Support Staff Assigned</h2>
-        <p>Hello ${ticket.createdBy?.name || 'Customer'},</p>
-        <p>A support staff member has been assigned to your ticket.</p>
-        <p><b>Ticket ID:</b> ${ticket.ticketId}</p>
-        <p><b>Assigned Staff:</b> ${ticket.assignedTo?.name || 'Support Staff'}</p>
-        <p><b>Status:</b> ${ticket.status}</p>
-      `
+      `<p>A support staff member has been assigned to ticket ${ticket.ticketId}.</p>`
     )
 
-    await notifyEmail(
+    void notifyEmail(
       ticket.assignedTo?.email,
       `SupportSphere - New Ticket Assigned (${ticket.ticketId})`,
-      `
-        <h2>New Ticket Assigned to You</h2>
-        <p>Hello ${ticket.assignedTo?.name || 'Staff Member'},</p>
-        <p>A new customer support ticket has been assigned to you.</p>
-        <p><b>Ticket ID:</b> ${ticket.ticketId}</p>
-        <p><b>Title:</b> ${ticket.title}</p>
-        <p><b>Priority:</b> ${ticket.priority}</p>
-        <p><b>Customer:</b> ${ticket.createdBy?.name || 'Customer'}</p>
-      `
+      `<p>Ticket ${ticket.ticketId} has been assigned to you.</p>`
     )
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Ticket assigned successfully',
       ticket
     })
   } catch (error) {
     console.error('Assign ticket error:', error)
-
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message
     })
   }
 }
 
-// GET SLA OVERVIEW - ADMIN / STAFF
+// GET SLA OVERVIEW
+// ADMIN: ALL ACTIVE TICKETS
+// STAFF: ONLY THEIR ASSIGNED ACTIVE TICKETS
 export const getSlaOverview = async (req, res) => {
   try {
     if (!['admin', 'staff'].includes(req.user.role)) {
@@ -498,10 +501,15 @@ export const getSlaOverview = async (req, res) => {
 
     const now = new Date()
 
-    // Fetch only active tickets
-    const tickets = await Ticket.find({
+    const filter = {
       status: { $nin: ['Resolved', 'Closed'] }
-    })
+    }
+
+    if (req.user.role === 'staff') {
+      filter.assignedTo = req.user._id
+    }
+
+    const tickets = await Ticket.find(filter)
       .populate('createdBy', 'name email')
       .populate('assignedTo', 'name email')
       .sort({ createdAt: -1 })
@@ -509,71 +517,68 @@ export const getSlaOverview = async (req, res) => {
     const responseOverdue = []
     const resolutionOverdue = []
     const onTrack = []
+    const notSet = []
+
+    const isValidDate = (value) => {
+      if (!value) return false
+      const date = new Date(value)
+      return !Number.isNaN(date.getTime())
+    }
 
     for (const ticket of tickets) {
-      const responseDueAt = ticket.responseDueAt
+      const responseDueAt = isValidDate(ticket.responseDueAt)
         ? new Date(ticket.responseDueAt)
         : null
 
-      const resolutionDueAt = ticket.resolutionDueAt
+      const resolutionDueAt = isValidDate(ticket.resolutionDueAt)
         ? new Date(ticket.resolutionDueAt)
         : null
 
-      const firstResponseAt = ticket.firstResponseAt
+      const firstResponseAt = isValidDate(ticket.firstResponseAt)
         ? new Date(ticket.firstResponseAt)
         : null
 
-      // RESPONSE SLA
       const responseBreached = responseDueAt
         ? firstResponseAt
           ? firstResponseAt.getTime() > responseDueAt.getTime()
           : now.getTime() > responseDueAt.getTime()
         : false
 
-      // RESOLUTION SLA
-      // Only active tickets are evaluated against the current time.
       const resolutionBreached = resolutionDueAt
         ? now.getTime() > resolutionDueAt.getTime()
         : false
 
-      const responseRemainingMs = responseDueAt
-        ? responseDueAt.getTime() - now.getTime()
-        : null
+      const responseSlaStatus = !responseDueAt
+        ? 'Not Set'
+        : firstResponseAt
+          ? responseBreached ? 'Breached' : 'Met'
+          : responseBreached ? 'Breached' : 'On Track'
 
-      const resolutionRemainingMs = resolutionDueAt
-        ? resolutionDueAt.getTime() - now.getTime()
-        : null
+      const resolutionSlaStatus = !resolutionDueAt
+        ? 'Not Set'
+        : resolutionBreached ? 'Breached' : 'On Track'
+
+      const hasBothDeadlines = Boolean(responseDueAt && resolutionDueAt)
 
       const ticketData = {
         ...ticket.toObject(),
-
-        customerName:
-          ticket.createdBy?.name || 'Unknown Customer',
-
-        assignedStaffName:
-          ticket.assignedTo?.name || 'Not Assigned',
-
+        customerName: ticket.createdBy?.name || 'Unknown Customer',
+        assignedStaffName: ticket.assignedTo?.name || 'Not Assigned',
         responseBreached,
         resolutionBreached,
-
-        responseSlaStatus: !responseDueAt
+        responseSlaStatus,
+        resolutionSlaStatus,
+        responseRemainingMs: responseDueAt
+          ? responseDueAt.getTime() - now.getTime()
+          : null,
+        resolutionRemainingMs: resolutionDueAt
+          ? resolutionDueAt.getTime() - now.getTime()
+          : null,
+        overallSlaStatus: !hasBothDeadlines
           ? 'Not Set'
-          : firstResponseAt
-            ? responseBreached
-              ? 'Breached'
-              : 'Met'
-            : responseBreached
-              ? 'Breached'
-              : 'On Track',
-
-        resolutionSlaStatus: !resolutionDueAt
-          ? 'Not Set'
-          : resolutionBreached
+          : responseBreached || resolutionBreached
             ? 'Breached'
-            : 'On Track',
-
-        responseRemainingMs,
-        resolutionRemainingMs
+            : 'On Track'
       }
 
       if (responseBreached) {
@@ -584,29 +589,37 @@ export const getSlaOverview = async (req, res) => {
         resolutionOverdue.push(ticketData)
       }
 
-      if (!responseBreached && !resolutionBreached) {
+      if (
+        hasBothDeadlines &&
+        !responseBreached &&
+        !resolutionBreached
+      ) {
         onTrack.push(ticketData)
+      }
+
+      if (!hasBothDeadlines) {
+        notSet.push(ticketData)
       }
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-
       summary: {
         totalActiveTickets: tickets.length,
         responseOverdue: responseOverdue.length,
         resolutionOverdue: resolutionOverdue.length,
-        onTrack: onTrack.length
+        onTrack: onTrack.length,
+        notSet: notSet.length
       },
-
       responseOverdue,
       resolutionOverdue,
-      onTrack
+      onTrack,
+      notSet
     })
   } catch (error) {
     console.error('SLA overview error:', error)
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message
     })

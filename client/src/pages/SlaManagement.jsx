@@ -64,7 +64,7 @@ function SlaManagement() {
       color: 'bg-red-50 text-red-700',
     },
     {
-      title: 'On Track',
+      title: 'Overall On Track',
       value: summary.onTrack ?? 0,
       color: 'bg-green-50 text-green-700',
     },
@@ -200,8 +200,10 @@ function SlaManagement() {
                       {card.value}
                     </h2>
 
-                    <span className={`rounded-lg px-3 py-2 text-xs font-semibold ${card.color}`}>
-                      {card.title === 'On Track' ? 'Healthy' : 'SLA'}
+                    <span
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold ${card.color}`}
+                    >
+                      {card.title === 'Overall On Track' ? 'Healthy' : 'SLA'}
                     </span>
                   </div>
                 </div>
@@ -265,7 +267,9 @@ function SlaManagement() {
                           </td>
 
                           <td className="px-4 py-4">
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getPriorityStyle(ticket.priority)}`}>
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${getPriorityStyle(ticket.priority)}`}
+                            >
                               {ticket.priority || 'Medium'}
                             </span>
                           </td>
@@ -279,7 +283,9 @@ function SlaManagement() {
                           </td>
 
                           <td className="px-4 py-4">
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getSlaStyle(ticket.responseSlaStatus)}`}>
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${getSlaStyle(ticket.responseSlaStatus)}`}
+                            >
                               {ticket.responseSlaStatus || 'Not Set'}
                             </span>
                           </td>
@@ -289,7 +295,9 @@ function SlaManagement() {
                           </td>
 
                           <td className="px-4 py-4">
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getSlaStyle(ticket.resolutionSlaStatus)}`}>
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${getSlaStyle(ticket.resolutionSlaStatus)}`}
+                            >
                               {ticket.resolutionSlaStatus || 'Not Set'}
                             </span>
                           </td>

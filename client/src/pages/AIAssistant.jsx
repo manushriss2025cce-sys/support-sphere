@@ -1,7 +1,6 @@
 
 import { useState, useRef, useEffect } from 'react'
 
-// Backend URL: Render in production, localhost during local development
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '')
@@ -44,7 +43,7 @@ function AIAssistant() {
     ])
   }
 
-  // CREATE SUPPORT TICKET THROUGH AI
+  // CREATE SUPPORT TICKET
   const handleTicketFlow = async (message) => {
     const answer = message.trim()
 
@@ -118,7 +117,7 @@ function AIAssistant() {
       })
 
       addAssistantMessage(
-        'Please describe your issue in detail. Do not enter "null"; explain what happened.'
+        'Please describe your issue in detail.'
       )
       return
     }
@@ -161,7 +160,9 @@ function AIAssistant() {
 
       if (!token) {
         setTicketDraft(null)
-        addAssistantMessage('Your session has expired. Please log in again.')
+        addAssistantMessage(
+          'Your session has expired. Please log in again.'
+        )
         return
       }
 
@@ -185,11 +186,16 @@ function AIAssistant() {
         const data = await response.json()
 
         if (!response.ok) {
-          throw new Error(data.message || 'Unable to create ticket.')
+          throw new Error(
+            data.message || 'Unable to create ticket.'
+          )
         }
 
-        const createdTicket = data.ticket || data.createdTicket || data
-        const ticketId = createdTicket.ticketId || data.ticketId
+        const createdTicket =
+          data.ticket || data.createdTicket || data
+
+        const ticketId =
+          createdTicket.ticketId || data.ticketId
 
         setTicketDraft(null)
 
@@ -206,7 +212,7 @@ function AIAssistant() {
     }
   }
 
-  // HUMAN SUPPORT ESCALATION FLOW
+  // HUMAN SUPPORT ESCALATION
   const handleEscalationFlow = async (message) => {
     const answer = message.trim()
 
@@ -218,7 +224,6 @@ function AIAssistant() {
       return
     }
 
-    // START ESCALATION
     if (!escalationDraft) {
       setEscalationDraft({ step: 'reason' })
 
@@ -228,7 +233,6 @@ function AIAssistant() {
       return
     }
 
-    // COLLECT REASON
     if (escalationDraft.step === 'reason') {
       setEscalationDraft({
         ...escalationDraft,
@@ -242,14 +246,13 @@ function AIAssistant() {
       return
     }
 
-    // COLLECT OPTIONAL TICKET ID
     if (escalationDraft.step === 'ticket') {
       let ticketId = null
 
       if (!/^skip$/i.test(answer)) {
         if (!/^TKT-\d+$/i.test(answer)) {
           addAssistantMessage(
-            'Please enter a valid Ticket ID, such as TKT-1234567890, or type Skip.'
+            'Please enter a valid Ticket ID, or type Skip.'
           )
           return
         }
@@ -271,7 +274,6 @@ function AIAssistant() {
       return
     }
 
-    // CONFIRM ESCALATION
     if (escalationDraft.step === 'confirm') {
       if (/^(no|nope)$/i.test(answer)) {
         setEscalationDraft(null)
@@ -356,22 +358,100 @@ function AIAssistant() {
 
     setInput('')
 
+    const isCancel =
+      /^(cancel|stop|exit)$/i.test(message)
+
+    const isLoginHelp =
+      /\b(login|log in|sign in|signin|password|forgot password|account access)\b/i.test(message)
+
     const startEscalation =
-      /\b(human|real person|live agent|support agent|speak to someone|talk to someone|escalate)\b/i.test(message)
+      /\b(talk to human|talk to a human|human support|speak to human|speak to a human|real person|live agent|support agent|speak to someone|talk to someone|escalate)\b/i.test(message)
 
     const startTicket =
       /\b(create|raise|open|submit)\b.*\bticket\b/i.test(message)
 
-    if (escalationDraft || (!ticketDraft && startEscalation)) {
-      await handleEscalationFlow(message)
+    // CANCEL ACTIVE FLOW
+    if (isCancel) {
+      if (escalationDraft) {
+        await handleEscalationFlow(message)
+        return
+      }
+
+      if (ticketDraft) {
+        await handleTicketFlow(message)
+        return
+      }
+    }
+
+    // LOGIN HELP INTERRUPTS ESCALATION OR TICKET FLOW
+    if (
+      isLoginHelp &&
+      (escalationDraft || ticketDraft)
+    ) {
+      setEscalationDraft(null)
+      setTicketDraft(null)
+
+      addAssistantMessage(
+        'No problem! I have paused the current request. Let me help with your login issue.'
+      )
+
+      setLoading(true)
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ message }),
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || 'Unable to get a response'
+          )
+        }
+
+        addAssistantMessage(data.reply)
+      } catch (error) {
+        addAssistantMessage(
+          error.message || 'Please try again.'
+        )
+      } finally {
+        setLoading(false)
+      }
+
       return
     }
 
-    if (ticketDraft || startTicket) {
+    // EXISTING TICKET CREATION
+    if (ticketDraft) {
       await handleTicketFlow(message)
       return
     }
 
+    // EXISTING HUMAN ESCALATION
+    if (escalationDraft) {
+      await handleEscalationFlow(message)
+      return
+    }
+
+    // START NEW ESCALATION
+    if (startEscalation) {
+      await handleEscalationFlow(message)
+      return
+    }
+
+    // START NEW TICKET
+    if (startTicket) {
+      await handleTicketFlow(message)
+      return
+    }
+
+    // NORMAL BACKEND ASSISTANCE
     setLoading(true)
 
     try {
@@ -387,13 +467,16 @@ function AIAssistant() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Unable to get a response')
+        throw new Error(
+          data.message || 'Unable to get a response'
+        )
       }
 
       addAssistantMessage(data.reply)
     } catch (error) {
       addAssistantMessage(
-        error.message || 'Sorry, I could not connect. Please try again.'
+        error.message ||
+        'Sorry, I could not connect. Please try again.'
       )
 
       console.error('AI chat error:', error)
@@ -468,7 +551,9 @@ function AIAssistant() {
               <div
                 key={index}
                 className={`flex ${
-                  msg.role === 'user' ? 'justify-end' : 'justify-start'
+                  msg.role === 'user'
+                    ? 'justify-end'
+                    : 'justify-start'
                 }`}
               >
                 <div
@@ -520,7 +605,9 @@ function AIAssistant() {
             >
               <input
                 value={input}
-                onChange={(event) => setInput(event.target.value)}
+                onChange={(event) =>
+                  setInput(event.target.value)
+                }
                 placeholder="Ask SupportSphere AI anything..."
                 className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
