@@ -27,18 +27,9 @@ const notifyInApp = async (notificationData) => {
 
 // SLA CONFIGURATION IN HOURS
 const SLA_HOURS = {
-  High: {
-    response: 1,
-    resolution: 8
-  },
-  Medium: {
-    response: 4,
-    resolution: 24
-  },
-  Low: {
-    response: 8,
-    resolution: 72
-  }
+  High: { response: 1, resolution: 8 },
+  Medium: { response: 4, resolution: 24 },
+  Low: { response: 8, resolution: 72 }
 }
 
 // CALCULATE SLA DEADLINES
@@ -47,12 +38,8 @@ const calculateSLA = (priority) => {
   const now = new Date()
 
   return {
-    responseDueAt: new Date(
-      now.getTime() + sla.response * 60 * 60 * 1000
-    ),
-    resolutionDueAt: new Date(
-      now.getTime() + sla.resolution * 60 * 60 * 1000
-    )
+    responseDueAt: new Date(now.getTime() + sla.response * 60 * 60 * 1000),
+    resolutionDueAt: new Date(now.getTime() + sla.resolution * 60 * 60 * 1000)
   }
 }
 
@@ -60,7 +47,6 @@ const calculateSLA = (priority) => {
 export const createTicket = async (req, res) => {
   try {
     const { title, category, priority, description } = req.body
-
     const selectedPriority = priority || 'Medium'
     const slaDeadlines = calculateSLA(selectedPriority)
 
@@ -84,11 +70,8 @@ export const createTicket = async (req, res) => {
       targetType: 'Ticket'
     })
 
-    // NOTIFY ALL ADMINS
     try {
-      const admins = await User.find({
-        role: 'admin'
-      }).select('_id')
+      const admins = await User.find({ role: 'admin' }).select('_id')
 
       await Promise.all(
         admins.map(admin =>
@@ -105,7 +88,6 @@ export const createTicket = async (req, res) => {
       console.error('Admin notification error:', error.message)
     }
 
-    // EMAIL CUSTOMER
     await notifyEmail(
       ticket.createdBy?.email,
       `SupportSphere - Ticket Created (${ticket.ticketId})`,
@@ -295,7 +277,6 @@ export const updateTicketStatus = async (req, res) => {
 
     ticket.status = status
 
-    // RECORD FIRST RESPONSE TIME
     if (
       !ticket.firstResponseAt &&
       ['In Progress', 'Resolved', 'Closed'].includes(status)
@@ -303,7 +284,6 @@ export const updateTicketStatus = async (req, res) => {
       ticket.firstResponseAt = new Date()
     }
 
-    // RECORD RESOLUTION TIME
     if (
       ['Resolved', 'Closed'].includes(status) &&
       !ticket.resolvedAt
@@ -324,7 +304,6 @@ export const updateTicketStatus = async (req, res) => {
       targetType: 'Ticket'
     })
 
-    // NOTIFY CUSTOMER
     if (ticket.createdBy?._id) {
       await notifyInApp({
         recipient: ticket.createdBy._id,
@@ -345,7 +324,6 @@ export const updateTicketStatus = async (req, res) => {
         ? 'Your support issue has been resolved successfully.'
         : `Your ticket status has been updated to ${status}.`
 
-    // EMAIL CUSTOMER
     await notifyEmail(
       ticket.createdBy?.email,
       subject,
@@ -402,6 +380,11 @@ export const getStaffMembers = async (req, res) => {
 // ASSIGN TICKET TO STAFF
 export const assignTicket = async (req, res) => {
   try {
+    // TEMPORARY DIAGNOSTIC LOGS
+    console.log('ASSIGN TICKET CONTROLLER REACHED')
+    console.log('PARAMETER:', req.params.ticketId)
+    console.log('BODY:', req.body)
+
     if (!['staff', 'admin'].includes(req.user.role)) {
       return res.status(403).json({
         success: false,
@@ -452,7 +435,6 @@ export const assignTicket = async (req, res) => {
       targetType: 'Ticket'
     })
 
-    // NOTIFY ASSIGNED STAFF
     if (ticket.assignedTo?._id) {
       await notifyInApp({
         recipient: ticket.assignedTo._id,
@@ -463,7 +445,6 @@ export const assignTicket = async (req, res) => {
       })
     }
 
-    // EMAIL CUSTOMER
     await notifyEmail(
       ticket.createdBy?.email,
       `SupportSphere - Staff Assigned (${ticket.ticketId})`,
@@ -477,7 +458,6 @@ export const assignTicket = async (req, res) => {
       `
     )
 
-    // EMAIL ASSIGNED STAFF
     await notifyEmail(
       ticket.assignedTo?.email,
       `SupportSphere - New Ticket Assigned (${ticket.ticketId})`,
@@ -498,6 +478,8 @@ export const assignTicket = async (req, res) => {
       ticket
     })
   } catch (error) {
+    console.error('Assign ticket error:', error)
+
     res.status(500).json({
       success: false,
       message: error.message
@@ -561,13 +543,10 @@ export const getSlaOverview = async (req, res) => {
 
       const ticketData = {
         ...ticket.toObject(),
-
         customerName: ticket.createdBy?.name || 'Unknown Customer',
         assignedStaffName: ticket.assignedTo?.name || 'Not Assigned',
-
         responseBreached,
         resolutionBreached,
-
         responseSlaStatus: !responseDueAt
           ? 'Not Set'
           : responseBreached
@@ -575,40 +554,28 @@ export const getSlaOverview = async (req, res) => {
             : firstResponseAt
               ? 'Met'
               : 'On Track',
-
         resolutionSlaStatus: !resolutionDueAt
           ? 'Not Set'
           : resolutionBreached
             ? 'Breached'
             : 'On Track',
-
         responseRemainingMs,
         resolutionRemainingMs
       }
 
-      if (responseBreached) {
-        responseOverdue.push(ticketData)
-      }
-
-      if (resolutionBreached) {
-        resolutionOverdue.push(ticketData)
-      }
-
-      if (!responseBreached && !resolutionBreached) {
-        onTrack.push(ticketData)
-      }
+      if (responseBreached) responseOverdue.push(ticketData)
+      if (resolutionBreached) resolutionOverdue.push(ticketData)
+      if (!responseBreached && !resolutionBreached) onTrack.push(ticketData)
     }
 
     res.status(200).json({
       success: true,
-
       summary: {
         totalActiveTickets: tickets.length,
         responseOverdue: responseOverdue.length,
         resolutionOverdue: resolutionOverdue.length,
         onTrack: onTrack.length
       },
-
       responseOverdue,
       resolutionOverdue,
       onTrack
