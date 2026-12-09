@@ -507,7 +507,14 @@ function Dashboard() {
 
                         <td className="px-4 py-4">
                           <button
-                            onClick={() => navigate(`/tickets/${ticket._id || ticket.id}`)}
+                            onClick={() => {
+                              if (!ticket.ticketId) {
+                                setError('Ticket ID is missing. Please refresh and try again.')
+                                return
+                              }
+
+                              navigate(`/tickets/${encodeURIComponent(ticket.ticketId)}`)
+                            }}
                             className="font-semibold text-blue-600 hover:text-blue-800"
                           >
                             View Details
