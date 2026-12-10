@@ -13,9 +13,6 @@ The main goal is to simplify ticket management, improve communication and make c
 - **Frontend:** https://support-sphere-pink.vercel.app
 - **Backend:** https://support-sphere.onrender.com
 - **GitHub Repository:** https://github.com/manushriss2025cce-sys/support-sphere
-   -  LOGIN AS ADMIN: EMAIL:manushri.ss2025cce@sece.ac.in  PASS:manu09anithaa
-   -  LOGIN AS STAFF: EMAIL:manushriss207@gmail.com        PASS:manu09anithaa
-   -  LOGIN AS CUSTOMER: EMAIL: YOU CAN CREATE YOUR OWN AND REGISTER AND LOGIN USING IT!!
 
 ## 3. Technology Stack
 
